@@ -59,6 +59,15 @@ if [ "$hacer_apk" = 1 ]; then
   APK="$DIST/finanzas-$(git log -1 --format=%cd --date=format:%Y%m%d)-$COMMIT.apk"
   cp app/build/outputs/apk/debug/app-debug.apk "$APK"
   echo "APK: $APK"
+
+  # AAB para Google Play (prueba interna), firmado con la clave de subida de ~/.keys.
+  if [ -f "$HOME/.keys/finanzas-upload.properties" ]; then
+    paso "Compilando el AAB para Play (bundleRelease, firmado con la clave de subida)"
+    ./gradlew bundleRelease --console=plain -q
+    AAB="$DIST/finanzas-$(git log -1 --format=%cd --date=format:%Y%m%d)-$COMMIT.aab"
+    cp app/build/outputs/bundle/release/app-release.aab "$AAB"
+    echo "AAB: $AAB (versionCode $(git rev-list --count HEAD))"
+  fi
 fi
 
 # --- 2. git push --------------------------------------------------------------------------------

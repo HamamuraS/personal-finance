@@ -14,6 +14,20 @@ tools/release/release.sh --solo-script
 El APK queda en `dist/finanzas-<fecha>-<commit>.apk` (no versionado). Es el build **debug** firmado
 con `debug.keystore`, el mismo con el que se instaló siempre: se instala encima sin desinstalar.
 
+## Google Play (prueba interna)
+
+Si existe `~/.keys/finanzas-upload.properties`, el release también compila el **AAB firmado** con la
+clave de subida (`dist/finanzas-<fecha>-<commit>.aab`), que es lo que se sube a Play.
+
+- Clave de subida: `~/.keys/finanzas-upload.jks` (alias `upload`), creada con `keytool`. Sus
+  contraseñas, en `~/.keys/finanzas-upload.properties` (`storePassword=` / `keyPassword=`). Nada de
+  eso está en el repo. Play firma la app con su propia clave (Play App Signing); si se pierde la de
+  subida, se pide un reseteo desde la consola.
+- `versionCode` = cantidad de commits de `HEAD` (Play exige que crezca). Un checkout superficial
+  (`fetch-depth: 1` en CI) daría 1: ahí hay que traer la historia completa.
+- La primera subida de una app nueva es manual en Play Console (Prueba interna → Crear versión).
+- La app de Play y el APK debug tienen firmas distintas: pasar de uno al otro pide desinstalar.
+
 ## Configuración (una sola vez)
 
 1. `npm install -g @google/clasp` y `clasp login` (abre el navegador; autorizá con la cuenta dueña

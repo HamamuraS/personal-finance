@@ -1,8 +1,6 @@
 package com.example.data.upload
 
 import android.content.Context
-import android.content.pm.ServiceInfo
-import android.os.Build
 import android.util.Base64
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
@@ -124,19 +122,16 @@ class MovementUploadWorker(
      * Notificación del servicio en primer plano. WorkManager la exige para poder correr un trabajo
      * expedited en Android 11 y anteriores, donde no existen los jobs expedited del sistema y el
      * equivalente es un foreground service. En Android 12+ no se usa.
+     *
+     * Va sin tipo de servicio: en Android 10 y 11 pasar un tipo exige declararlo en el manifest (si
+     * no, `startForeground` tira), y declararlo obliga a justificarlo en Play Console aunque en las
+     * versiones donde los tipos son obligatorios (14+) este camino no se use nunca.
      */
-    override suspend fun getForegroundInfo(): ForegroundInfo {
-        val notificacion = MovementNotifier.notificacionDeSubidaEnCurso(applicationContext)
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ForegroundInfo(
-                MovementNotifier.NOTIF_ID_SUBIENDO,
-                notificacion,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            )
-        } else {
-            ForegroundInfo(MovementNotifier.NOTIF_ID_SUBIENDO, notificacion)
-        }
-    }
+    override suspend fun getForegroundInfo(): ForegroundInfo =
+        ForegroundInfo(
+            MovementNotifier.NOTIF_ID_SUBIENDO,
+            MovementNotifier.notificacionDeSubidaEnCurso(applicationContext)
+        )
 
     override suspend fun doWork(): Result {
         val prefs = PreferencesHelper(applicationContext)

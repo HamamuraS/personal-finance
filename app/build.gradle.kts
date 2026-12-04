@@ -1,4 +1,5 @@
 import java.util.Base64
+import java.util.Properties
 
 plugins {
   alias(libs.plugins.android.application)
@@ -15,18 +16,27 @@ android {
   defaultConfig {
     applicationId = "com.aistudio.ahorrocompartido.pquzx"
     minSdk = 24
-    targetSdk = 35
-    versionCode = 1
-    versionName = "1.0"
+    targetSdk = 36
+    // Play exige que cada subida tenga un versionCode mayor: sale de la cantidad de commits, que
+    // solo crece. versionName es la versión del proyecto (la del Apps Script y los commits).
+    versionCode = cantidadDeCommits()
+    versionName = "8.5"
   }
 
   signingConfigs {
+    // Firma de subida a Play. Local: la clave y sus contraseñas viven FUERA del repo, en
+    // ~/.keys/finanzas-upload.{jks,properties} (ver tools/release/README.md). En CI: variables de
+    // entorno. Sin ninguna de las dos, el build de release no se puede firmar (el debug sigue igual).
     create("release") {
-      val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
-      storeFile = file(keystorePath)
-      storePassword = System.getenv("STORE_PASSWORD")
+      val claves = File(System.getProperty("user.home"), ".keys")
+      val props = Properties().apply {
+        val f = File(claves, "finanzas-upload.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+      }
+      storeFile = file(System.getenv("KEYSTORE_PATH") ?: File(claves, "finanzas-upload.jks").path)
+      storePassword = System.getenv("STORE_PASSWORD") ?: props.getProperty("storePassword")
       keyAlias = "upload"
-      keyPassword = System.getenv("KEY_PASSWORD")
+      keyPassword = System.getenv("KEY_PASSWORD") ?: props.getProperty("keyPassword")
     }
     create("debugConfig") {
       val debugKeystore = file("${rootDir}/debug.keystore")
@@ -97,6 +107,10 @@ android {
 secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
+  // El plugin hornea en BuildConfig TODAS las claves del .env, y el APK se puede abrir. La app no
+  // usa ninguna clave de Gemini (el mensaje del día lo genera el Apps Script con la suya, en Script
+  // Properties): sin esto, una GEMINI_API_KEY que quedó en el .env viajaba dentro del APK.
+  ignoreList.add("GEMINI_API_KEY")
 }
 
 // Distribución sin costo a testers (ver features/actualizaciones-sin-costo.md, Nivel 1).
@@ -146,4 +160,12 @@ dependencies {
   testImplementation(libs.roborazzi.junit.rule)
   debugImplementation(libs.androidx.compose.ui.test.manifest)
   debugImplementation(libs.androidx.compose.ui.tooling)
+}
+
+/** Cantidad de commits de HEAD: el versionCode, que Play exige creciente. 1 si no hay git. */
+fun cantidadDeCommits(): Int = try {
+  providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }
+    .standardOutput.asText.get().trim().toInt()
+} catch (e: Exception) {
+  1
 }
