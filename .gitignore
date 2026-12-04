@@ -16,3 +16,9 @@
 local.properties
 .env
 debug.keystore
+
+# Release (tools/release): ids del script y APKs generados
+tools/release/apps-script/.clasp.json
+tools/release/apps-script/*.js
+tools/release/apps-script/*.gs
+/dist

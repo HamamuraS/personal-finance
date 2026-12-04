@@ -1,8 +1,14 @@
 /**
  * Script de Google Apps Script para la sincronización de la App de Finanzas Personales.
  *
- * Versión: 8.3 (Aperturas al día al cargar en un mes cerrado; el protocolo con la app no cambia)
+ * Versión: 8.4 (Mensaje del día más positivo; el protocolo con la app no cambia)
  * @description Este script requiere acceso a Google Drive para guardar los tickets.
+ *
+ * Novedades v8.4:
+ *  - El mensaje del día es casi siempre una frase de ánimo (6 de cada 10 sorteos) y nunca comenta
+ *    una compra puntual ni advierte sobre gustos: "espero que hayan estado buenos esos tacos" se
+ *    leía como que la app vigilaba el gasto. Quedan una pregunta ocasional sobre una experiencia
+ *    (salida, mascotas) y una felicitación solo si el mes viene realmente bien.
  *
  * Novedades v8.3:
  *  - Escribir, mover o dar de baja un movimiento con fecha de un mes ya cerrado recalcula en el
@@ -1602,28 +1608,37 @@ function movimientosParaMensaje_(mes, usuarios, hoy) {
 }
 
 /**
- * Formatos posibles del mensaje. El script le asigna uno al azar a cada persona cada día (distinto
- * entre ellas): librado a su criterio, el modelo se clavaba en exclamaciones sobre algo puntual.
+ * Formatos posibles del mensaje, con su peso en el sorteo diario de cada persona. Librado a su
+ * criterio, el modelo se clavaba en exclamaciones sobre algo puntual.
+ *
+ * v8.4: la mayoría de los días es una frase positiva que no habla de gastos. Antes la mitad de los
+ * formatos comentaba una compra ("espero que hayan estado buenos esos tacos") y, aunque la intención
+ * era simpática, se leía como que la app estaba mirando el gasto: hacía sentir culpa. El comentario
+ * sobre una compra puntual se sacó; queda solo una pregunta ocasional sobre una experiencia.
  */
 const MSG_FORMATOS = [
-  "una PREGUNTA amistosa y curiosa sobre algo RECIENTE de sus movimientos, como un amigo que se interesa " +
-    "(ej: \"¿Cómo andan los perritos?\", \"¿Cómo estuvo esa salida?\", \"¿Valió la pena esa pizza?\")",
-  "un COMENTARIO simpático o gracioso sobre algo puntual y RECIENTE con nombre propio " +
-    "(ej: \"Esa provoleta del sábado pintaba bárbara 🧀\", \"Debe haber estado bueno ese café Martínez\")",
-  "una FRASE DE ÁNIMO corta y genérica, sin mencionar gastos, para arrancar el día " +
-    "(ej: \"Que hoy te salga todo redondo\", \"Arrancá tranqui, que viene un lindo día\")",
-  "una OBSERVACIÓN o BUENA NOTICIA sobre cómo viene su mes comparado con el anterior " +
-    "(ej: \"Semana tranqui de gustos, bien ahí\", \"Vas mejor que en agosto con los antojos\")"
+  { peso: 6, texto: "una FRASE DE ÁNIMO o deseo lindo para el día, sin mencionar gastos ni plata; puede " +
+    "jugar con el día de la semana o el momento del mes (ej: \"¡Arriba ese viernes! Que tengas un día " +
+    "excelente\", \"Que hoy te salga todo redondo\", \"Arrancá tranqui, que viene un lindo día ☀️\")" },
+  { peso: 2, texto: "una PREGUNTA cálida, de amigo que se interesa, sobre una EXPERIENCIA reciente (una " +
+    "salida, un viaje, las mascotas, un regalo), nunca sobre lo que costó ni sobre si valió la pena " +
+    "(ej: \"¿Cómo andan los perritos?\", \"¿Qué tal estuvo la salida del sábado?\")" },
+  { peso: 2, texto: "una BUENA NOTICIA o felicitación sobre cómo viene su mes, SOLO si los datos muestran " +
+    "algo realmente bueno (un ingreso, menos gustos que el mes pasado, un aporte); si no hay nada claro, " +
+    "hacé una frase de ánimo (ej: \"Lindo mes viene siendo, bien ahí 🙌\", \"¡Buen aporte esta semana!\")" }
 ];
 
-/** Un formato al azar por persona, sin repetir entre ellas mientras alcancen. */
+/** Un formato por persona, sorteado según el peso de cada uno. */
 function formatosDelDia_(usuarios) {
-  const orden = MSG_FORMATOS.map(function (_, i) { return i; });
-  for (let i = orden.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const t = orden[i]; orden[i] = orden[j]; orden[j] = t;
-  }
-  return usuarios.map(function (u, k) { return MSG_FORMATOS[orden[k % orden.length]]; });
+  const total = MSG_FORMATOS.reduce(function (s, f) { return s + f.peso; }, 0);
+  return usuarios.map(function () {
+    let r = Math.random() * total;
+    for (let i = 0; i < MSG_FORMATOS.length; i++) {
+      r -= MSG_FORMATOS[i].peso;
+      if (r < 0) return MSG_FORMATOS[i].texto;
+    }
+    return MSG_FORMATOS[0].texto;
+  });
 }
 
 function promptDeMensajes_(hoy, ahora, usuarios, movimientos, recientes) {
@@ -1637,7 +1652,9 @@ function promptDeMensajes_(hoy, ahora, usuarios, movimientos, recientes) {
   const formatoDeCadaUno = usuarios
     .map(function (u, k) { return "- " + u.nombre + ": " + formatos[k] + "."; }).join("\n");
   return [
-    "Sos el amigo buena onda de una app de finanzas que usa una pareja en Argentina.",
+    "Sos el amigo buena onda de una app de finanzas que usa una pareja en Argentina. Tu único objetivo",
+    "es alegrarles el día: el mensaje tiene que dejar una sensación linda, nunca la de que alguien está",
+    "mirando o juzgando en qué gastan.",
     "Hoy es " + diaSemana + " " + hoy + ". Abajo están sus gastos y aportes del mes pasado y del actual,",
     "un renglón por movimiento: hace (días)|día|de quién|tipo|categoría|monto en pesos|descripción|evitable.",
     "\"hace\" = cuántos días pasaron: 0 = hoy, 1 = ayer, 7 = hace una semana.",
@@ -1657,25 +1674,24 @@ function promptDeMensajes_(hoy, ahora, usuarios, movimientos, recientes) {
     "LO RECIENTE (hace " + MSG_DIAS_RECIENTES + " días o menos):",
     recientes || "(no cargaron nada en los últimos días)",
     "",
-    "Si el formato pide algo puntual y no hay nada reciente que encaje, cambiá a una frase de ánimo,",
-    "a una pregunta que no dependa de un gasto (\"¿Cómo arrancó la semana?\") o a una observación del",
-    "mes. Mejor algo simple y cálido que forzado.",
+    "Si el formato pide algo puntual y no hay nada reciente que encaje, o si dudás de que suene bien,",
+    "hacé una frase de ánimo. Ante la duda, SIEMPRE la frase de ánimo: mejor simple y cálido que forzado.",
     "",
-    "Qué conviene mirar, cuando el formato habla de sus movimientos: descripciones con nombre propio,",
-    "gustos o evitables, algo nuevo respecto del mes anterior, un ingreso, sus mascotas o salidas.",
-    "",
-    "Qué NO comentar:",
-    "- Gastos de rutina o necesarios, aunque se repitan muchísimo: transporte, servicios, supermercado,",
-    "  verdulería, farmacia, alquiler, cosas de trabajo o de salud. No se pueden evitar y comentarlos",
-    "  queda tonto. Que algo sea lo más frecuente NO lo hace interesante. (Preguntar cómo andan las",
-    "  mascotas sí está bien; retar por lo que cuestan, no.)",
-    "- Las advertencias en broma (\"cuidado con…\") son solo para gustos o evitables, nunca para",
-    "  necesidades.",
-    "- Sermones, retos, culpa, consejos genéricos de ahorro, montos o cifras exactas.",
+    "Qué NO hacer, nunca:",
+    "- Comentar una compra o un gasto en sí (\"espero que hayan estado buenos esos tacos\", \"¿valió la",
+    "  pena esa pizza?\", \"qué lindo ese café\"): aunque sea con buena onda, se siente como que la app",
+    "  te está mirando lo que gastás y da culpa.",
+    "- Advertencias, aunque sean en broma (\"cuidado con…\", \"ojo con los antojos\").",
+    "- Mencionar que algo fue un gusto, un lujo o evitable.",
+    "- Gastos de rutina o necesarios: transporte, servicios, supermercado, farmacia, alquiler, trabajo,",
+    "  salud.",
+    "- Sermones, retos, culpa, consejos de ahorro, montos o cifras.",
     "- Datos del otro en el mensaje de cada uno.",
     "",
-    "Ejemplos malos, NO los hagas: \"¡Cuidado con tanto transporte!\" (lo necesita para trabajar),",
-    "\"¡Cuánto supermercado!\" (hay que comer), \"Gastaste mucho este mes\" (sermón genérico).",
+    "Ejemplos malos, NO los hagas: \"Espero que hayan estado buenos esos tacos\" (comenta el gasto),",
+    "\"¡Cuidado con tanto delivery!\" (advertencia), \"Gastaste mucho este mes\" (sermón).",
+    "Ejemplos buenos: \"¡Arriba ese viernes! Que tengas un día excelente\", \"¿Cómo andan los perritos?\",",
+    "\"Que la semana arranque liviana 🌿\".",
     "",
     "Forma: máximo 60 caracteres, español rioplatense, de vos, a lo sumo un emoji. Simpático y",
     "amistoso, como un amigo que te conoce. Variá la puntuación: no todo con signos de exclamación.",
