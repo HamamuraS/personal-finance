@@ -28,6 +28,8 @@ clave de subida (`dist/finanzas-<fecha>-<commit>.aab`), que es lo que se sube a 
 - La primera subida de una app nueva es manual en Play Console (Prueba interna → Crear versión).
 - La app de Play y el APK debug tienen firmas distintas: pasar de uno al otro pide desinstalar.
 
+Para que la subida a Play también sea automática: [GUIA-PLAY-CUENTA-DE-SERVICIO.md](GUIA-PLAY-CUENTA-DE-SERVICIO.md).
+
 ## Configuración (una sola vez)
 
 1. `npm install -g @google/clasp` y `clasp login` (abre el navegador; autorizá con la cuenta dueña
