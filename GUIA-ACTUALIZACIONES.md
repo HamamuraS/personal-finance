@@ -36,7 +36,7 @@ listas para pegar de una.
 2. **"Nombre del paquete de Android"**: pegá exactamente esto (tiene que ser idéntico, es el
    identificador único de la app):
    ```
-   com.aistudio.ahorrocompartido.pquzx
+   nuestro.fondito
    ```
 3. Los demás campos (apodo, certificado SHA-1) son **opcionales**, dejalos vacíos.
 4. Click **Registrar app**.

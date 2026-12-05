@@ -14,7 +14,7 @@ android {
   compileSdk = 36
 
   defaultConfig {
-    applicationId = "com.aistudio.ahorrocompartido.pquzx"
+    applicationId = "nuestro.fondito"
     minSdk = 24
     targetSdk = 36
     // Play exige que cada subida tenga un versionCode mayor: sale de la cantidad de commits, que

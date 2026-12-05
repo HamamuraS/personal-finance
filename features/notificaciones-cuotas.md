@@ -310,7 +310,7 @@ inherentemente local a Argentina.
   requieren esperar al día/hora real ni cambiar la fecha del sistema).
 - **WorkManager real**: `adb shell` permite forzar la ejecución para validar de punta a punta:
   ```bash
-  adb shell cmd jobscheduler run -f com.aistudio.ahorrocompartido.pquzx <job-id>
+  adb shell cmd jobscheduler run -f nuestro.fondito <job-id>
   ```
   (requiere ubicar el `job-id` vía `adb shell dumpsys jobscheduler`), o más simple, usar
   `WorkManagerTestInitHelper` en un test instrumentado.
