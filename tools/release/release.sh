@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# Release de punta a punta: compila el APK, sube el commit y despliega el Apps Script.
+# Release de punta a punta: compila el APK y el AAB, sube el commit, despliega el Apps Script y
+# publica el AAB en la prueba interna de Google Play.
 #
-#   tools/release/release.sh            todo (APK + git push + Apps Script)
-#   tools/release/release.sh --sin-push  no hace git push (APK + Apps Script)
-#   tools/release/release.sh --solo-apk  solo compila el APK
-#   tools/release/release.sh --solo-script  solo despliega el Apps Script
+#   tools/release/release.sh                 todo
+#   tools/release/release.sh --sin-script    todo menos el Apps Script (si no cambió)
+#   tools/release/release.sh --sin-play      todo menos la subida a Play
+#   tools/release/release.sh --sin-push      todo menos el git push
+#   tools/release/release.sh --solo-apk      solo compila (APK y AAB)
+#   tools/release/release.sh --solo-script   solo despliega el Apps Script
+#   (las opciones --sin-* se pueden combinar)
 #
 # Requisitos (una vez, ver tools/release/README.md):
 #   - `clasp login` hecho y la API de Apps Script activada en la cuenta.
@@ -21,14 +25,18 @@ CLASP_DIR="$RAIZ/tools/release/apps-script"
 DIST="$RAIZ/dist"
 cd "$RAIZ"
 
-hacer_apk=1; hacer_push=1; hacer_script=1
-case "${1:-}" in
-  --sin-push) hacer_push=0 ;;
-  --solo-apk) hacer_push=0; hacer_script=0 ;;
-  --solo-script) hacer_apk=0; hacer_push=0 ;;
-  "") ;;
-  *) echo "Opción desconocida: $1"; exit 2 ;;
-esac
+hacer_apk=1; hacer_push=1; hacer_script=1; hacer_play=1
+for opcion in "$@"; do
+  case "$opcion" in
+    --sin-push) hacer_push=0 ;;
+    --sin-script) hacer_script=0 ;;
+    --sin-play) hacer_play=0 ;;
+    --solo-apk) hacer_push=0; hacer_script=0; hacer_play=0 ;;
+    --solo-script) hacer_apk=0; hacer_push=0; hacer_play=0 ;;
+    *) echo "Opción desconocida: $opcion"; exit 2 ;;
+  esac
+done
+AAB=""
 
 paso() { echo; echo "==> $*"; }
 
@@ -85,6 +93,17 @@ if [ "$hacer_script" = 1 ]; then
   DESC="v$VERSION_SCRIPT ($COMMIT) - $RESUMEN_SCRIPT"
   (cd "$CLASP_DIR" && clasp update-deployment "$DEPLOYMENT_ID" --description "${DESC:0:95}")
   rm -f "$CLASP_DIR/Code.js"
+fi
+
+# --- 4. Google Play (prueba interna) -----------------------------------------------------------
+if [ "$hacer_play" = 1 ] && [ -n "$AAB" ]; then
+  if [ -f "$HOME/.keys/play-cuenta-de-servicio.json" ]; then
+    paso "Publicando en la prueba interna de Google Play"
+    VERSION_APP="$(grep -o 'versionName = "[^"]*"' app/build.gradle.kts | cut -d'"' -f2)"
+    node tools/release/subir-a-play.js "$AAB" "$VERSION_APP ($COMMIT)"
+  else
+    echo "Sin ~/.keys/play-cuenta-de-servicio.json: el AAB hay que subirlo a mano a Play Console."
+  fi
 fi
 
 paso "Listo"

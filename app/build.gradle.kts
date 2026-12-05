@@ -20,7 +20,7 @@ android {
     // Play exige que cada subida tenga un versionCode mayor: sale de la cantidad de commits, que
     // solo crece. versionName es la versión del proyecto (la del Apps Script y los commits).
     versionCode = cantidadDeCommits()
-    versionName = "8.5"
+    versionName = "8.6"
   }
 
   signingConfigs {

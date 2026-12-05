@@ -28,7 +28,11 @@ clave de subida (`dist/finanzas-<fecha>-<commit>.aab`), que es lo que se sube a 
 - La primera subida de una app nueva es manual en Play Console (Prueba interna → Crear versión).
 - La app de Play y el APK debug tienen firmas distintas: pasar de uno al otro pide desinstalar.
 
-Para que la subida a Play también sea automática: [GUIA-PLAY-CUENTA-DE-SERVICIO.md](GUIA-PLAY-CUENTA-DE-SERVICIO.md).
+Si existe `~/.keys/play-cuenta-de-servicio.json` (ver
+[GUIA-PLAY-CUENTA-DE-SERVICIO.md](GUIA-PLAY-CUENTA-DE-SERVICIO.md)), `release.sh` publica el AAB en
+la prueba interna con `subir-a-play.js` (API de publicación de Play, sin dependencias). A los
+teléfonos les llega como actualización de Play Store. `node tools/release/subir-a-play.js --chequear`
+prueba el acceso sin publicar nada. `versionName` se sube a mano en `app/build.gradle.kts`.
 
 ## Configuración (una sola vez)
 
